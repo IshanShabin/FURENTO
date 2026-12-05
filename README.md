@@ -45,6 +45,11 @@ FURENTO is a full-stack furniture rental platform built as a portfolio project. 
 - Razorpay for online payments, with server-side amount checks and signature verification
 - JUnit 5, Mockito and Spring MVC Test
 - Maven, GitHub Actions
+- Flyway for database schema migrations
+- Docker and Docker Compose for containerization
+- AWS EC2 and AWS RDS for cloud deployment
+- Caddy and Let's Encrypt for reverse proxy and HTTPS
+- JaCoCo for test coverage and Dependabot for dependency monitoring
 
 ## Getting started
 
@@ -66,22 +71,24 @@ CREATE DATABASE springdb;
 
 Secrets are read from the environment and are never committed.
 
-| Variable                 | Required | Purpose                                                                                   |
-| ------------------------ | -------- | ----------------------------------------------------------------------------------------- |
-| `DB_PASSWORD`            | yes      | Database password                                                                         |
-| `JWT_SECRET`             | yes      | Signing key for login tokens. At least 32 characters. The app refuses to start without it |
-| `DB_URL`                 | no       | JDBC URL (default `jdbc:mysql://localhost:3306/springdb`)                                 |
-| `DB_USERNAME`            | no       | Database user (default `root`)                                                            |
-| `PORT`                   | no       | HTTP port (default `8085`)                                                                |
-| `SPRING_PROFILES_ACTIVE` | no       | `dev` (default) or `prod`, see below                                                      |
-| `ADMIN_USERNAME`         | no       | Username for the admin account created on startup                                         |
-| `ADMIN_PASSWORD`         | no       | Admin password, at least 8 characters. With no admin variables, no admin is created       |
-| `ADMIN_EMAIL`            | no       | Admin email (default `admin@furento.com`)                                                 |
-| `RAZORPAY_KEY_ID`        | no       | Razorpay key id. Without Razorpay keys only cash on delivery is offered                   |
-| `RAZORPAY_KEY_SECRET`    | no       | Razorpay key secret                                                                       |
-| `JWT_COOKIE_SECURE`      | no       | Mark the login cookie `Secure`. Default `false` in dev and `true` in prod                 |
-| `DDL_AUTO`               | no       | Prod only: Hibernate schema mode (default `update`)                                       |
-| `FURENTO_UPLOAD_DIR`     | no       | Folder for uploaded product images (default `uploads/furniture`)                          |
+| Variable                                  | Required | Purpose                                                                                   |
+| ----------------------------------------- | -------- | ----------------------------------------------------------------------------------------- |
+| `DB_PASSWORD`                             | yes      | Database password                                                                         |
+| `JWT_SECRET`                              | yes      | Signing key for login tokens. At least 32 characters. The app refuses to start without it |
+| `DB_URL`                                  | no       | JDBC URL (default `jdbc:mysql://localhost:3306/springdb`)                                 |
+| `DB_USERNAME`                             | no       | Database user (default `root`)                                                            |
+| `PORT`                                    | no       | HTTP port (default `8085`)                                                                |
+| `SPRING_PROFILES_ACTIVE`                  | no       | `dev` (default) or `prod`, see below                                                      |
+| `ADMIN_USERNAME`                          | no       | Username for the admin account created on startup                                         |
+| `ADMIN_PASSWORD`                          | no       | Admin password, at least 8 characters. With no admin variables, no admin is created       |
+| `ADMIN_EMAIL`                             | no       | Admin email (default `admin@furento.com`)                                                 |
+| `RAZORPAY_KEY_ID`                         | no       | Razorpay key id. Without Razorpay keys only cash on delivery is offered                   |
+| `RAZORPAY_KEY_SECRET`                     | no       | Razorpay key secret                                                                       |
+| `JWT_COOKIE_SECURE`                       | no       | Mark the login cookie `Secure`. Default `false` in dev and `true` in prod                 |
+| `DDL_AUTO`                                | no       | Prod only: Hibernate schema mode (default `update`)                                       |
+| `FURENTO_UPLOAD_DIR`                      | no       | Folder for uploaded product images (default `uploads/furniture`)                          |
+| `SERVER_SERVLET_SESSION_COOKIE_SECURE`    | no       | Enable secure session cookies over HTTPS                                                  |
+| `SERVER_SERVLET_SESSION_COOKIE_SAME_SITE` | no       | Session cookie SameSite policy (Lax in AWS deployment)                                    |
 
 ### 3. Run
 
@@ -141,6 +148,52 @@ The compose file runs the `prod` profile with `JWT_COOKIE_SECURE=false` so login
 - **`dev`** (default): SQL logging on, template cache off, verbose app logs.
 - **`prod`** (`SPRING_PROFILES_ACTIVE=prod`): no SQL logging, template cache on, login cookie marked `Secure`, proxy headers honoured, and error pages that never show internals. Over plain http, set `JWT_COOKIE_SECURE=false` or login will not stick.
 - `GET /actuator/health` reports whether the app and its database are up. It needs no login and is meant for Docker and hosting health checks.
+
+## Cloud Deployment
+
+FURENTO is deployed on AWS using Docker, Amazon EC2, and Amazon RDS, with HTTPS enabled through Caddy and Let's Encrypt.
+
+### Infrastructure
+
+- AWS EC2 (Amazon Linux 2023, t3.micro)
+- AWS RDS MySQL 8.4
+- Docker and Docker Compose
+- Caddy reverse proxy
+- Let's Encrypt HTTPS with automatic certificate renewal
+- Flyway database migrations
+- Persistent Docker volume for furniture images
+
+### Architecture
+
+```mermaid
+flowchart TD
+    A[Client Browser] -->|HTTPS| B[Caddy Reverse Proxy]
+    subgraph EC2[AWS EC2]
+        B --> C[Spring Boot Application]
+        C --> D[Persistent Image Storage]
+    end
+    C -->|TLS| E[AWS RDS MySQL]
+```
+
+### Production Security
+
+- Automatic HTTP-to-HTTPS redirection
+- HSTS, clickjacking and MIME-sniffing protection
+- Secure, HttpOnly JWT and session cookies
+- SameSite cookie protection
+- CSRF protection
+- IP-based access restrictions
+- Restricted SSH access
+- Private database connectivity with TLS verification
+- Environment-based secret configuration
+
+### Live Demo
+
+Successfully deployed and functionally tested on AWS.
+
+The live demonstration is available upon request.
+Access is intentionally restricted to authorized IP addresses.
+Razorpay operates in test mode only.
 
 ## Razorpay test mode
 
