@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
   <head th:replace="~{layout :: head('All Rentals')}"></head>
 
@@ -74,9 +74,14 @@
                 </div>
                 <div th:each="penalty : ${rental.penalties}" class="small mt-1">
                   <span
-                    th:text="${'Late fee ₹' + #numbers.formatDecimal(penalty.amount, 1, 'COMMA', 2, 'POINT')}"
-                    >Late fee ₹100.00</span
-                  >
+                    th:text="${(penalty.reason == 'DAMAGE' ? 'Damage fee ₹' : 'Late fee ₹') + #numbers.formatDecimal(penalty.amount, 1, 'COMMA', 2, 'POINT')}"
+                  ></span>
+
+                  <div
+                    class="small text-muted"
+                    th:if="${penalty.description != null}"
+                    th:text="${penalty.description}"
+                  ></div>
                   <span th:if="${penalty.paid}" class="badge bg-success ms-1"
                     >PAID</span
                   >
@@ -111,7 +116,11 @@
                   th:action="@{'/admin/rentals/cancel/' + ${rental.id}}"
                   method="post"
                   class="d-inline"
-                  onsubmit="return confirm('Cancel this rental and return its items to stock?');"
+                  onsubmit="
+                    return confirm(
+                      'Cancel this rental and return its items to stock?',
+                    );
+                  "
                 >
                   <button type="submit" class="btn btn-sm btn-danger">
                     Cancel
@@ -121,9 +130,29 @@
                   th:if="${rental.status == 'ACTIVE'}"
                   th:action="@{'/admin/rentals/return/' + ${rental.id}}"
                   method="post"
-                  class="d-inline"
-                  onsubmit="return confirm('Mark this rental as returned and put its items back in stock?');"
+                  onsubmit="
+                    return confirm(
+                      'Confirm furniture return and any damage penalty?',
+                    );
+                  "
                 >
+                  <input
+                    type="number"
+                    name="damageAmount"
+                    class="form-control form-control-sm mb-2"
+                    placeholder="Damage penalty (₹)"
+                    min="0"
+                    step="0.01"
+                  />
+
+                  <textarea
+                    name="damageDescription"
+                    class="form-control form-control-sm mb-2"
+                    placeholder="Describe damage (if applicable)"
+                    maxlength="255"
+                    rows="2"
+                  ></textarea>
+
                   <button type="submit" class="btn btn-sm btn-primary">
                     Mark returned
                   </button>

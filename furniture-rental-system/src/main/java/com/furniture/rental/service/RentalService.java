@@ -227,6 +227,30 @@ public class RentalService {
 
     @Transactional
     public boolean returnRental(Long id, LocalDate returnDate) {
+        return returnRental(id, returnDate, BigDecimal.ZERO, null);
+    }
+
+    @Transactional
+    public boolean returnRental(Long id, LocalDate returnDate,
+            BigDecimal damageAmount, String damageDescription) {
+
+        if (damageAmount == null) {
+            damageAmount = BigDecimal.ZERO;
+        }
+
+        if (damageAmount.signum() < 0
+                || damageAmount.scale() > 2
+                || damageAmount.compareTo(new BigDecimal("1E36")) >= 0) {
+            throw new IllegalArgumentException("Invalid damage penalty amount.");
+        }
+
+        if (damageAmount.signum() > 0 &&
+                (damageDescription == null
+                        || damageDescription.isBlank()
+                        || damageDescription.trim().length() > 255)) {
+            throw new IllegalArgumentException(
+                    "Enter a damage description of up to 255 characters.");
+        }
         Rental rental = rentalRepository.findById(id).orElse(null);
         if (rental == null || !canTransition(rental.getStatus(), "RETURNED")) {
             return false;
@@ -242,6 +266,22 @@ public class RentalService {
 
         addLateFeeIfOverdue(rental, returnDate);
 
+        if (damageAmount.signum() > 0) {
+            Penalty penalty = new Penalty();
+            penalty.setRental(rental);
+            penalty.setReason("DAMAGE");
+            penalty.setAmount(damageAmount);
+            penalty.setDescription(damageDescription.trim());
+            penalty.setIssuedDate(LocalDateTime.now());
+            penalty.setPaid(false);
+
+            if (rental.getPenalties() == null) {
+                rental.setPenalties(new ArrayList<>());
+            }
+
+            rental.getPenalties().add(penalty);
+        }
+
         rental.setStatus("RETURNED");
         if (rental.getDelivery() != null) {
             rental.getDelivery().setStatus("PICKED_UP");
@@ -254,7 +294,7 @@ public class RentalService {
                 "FURENTO - Return Confirmation",
                 "Furniture Returned Successfully!",
                 "Your furniture return has been recorded successfully. "
-                        + "Any applicable late return fees can be viewed "
+                        + "Any applicable late return or damage fees can be viewed "
                         + "on your customer dashboard. "
                         + "We look forward to serving you again.");
 

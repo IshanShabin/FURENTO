@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
   <head>
     <meta charset="UTF-8" />
@@ -237,12 +237,12 @@
                   ₹628.95
                 </td>
               </tr>
+              <tr th:each="penalty : ${rental.penalties}"></tr>
               <tr th:each="penalty : ${rental.penalties}">
                 <td colspan="4" class="text-end">
-                  Late fee
-                  <span th:if="${penalty.paid}" class="badge bg-success ms-1"
-                    >PAID</span
-                  >
+                  <span
+                    th:text="${penalty.reason == 'DAMAGE' ? 'Damage fee' : 'Late fee'}"
+                  ></span>
                   <span
                     th:unless="${penalty.paid}"
                     class="badge bg-warning text-dark ms-1"

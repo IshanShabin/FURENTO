@@ -329,4 +329,120 @@ class RentalServiceTest {
         assertFalse(rentalService.markPenaltyPaid(1L, 5L));
         assertFalse(rentalService.markPenaltyPaid(1L, 99L));
     }
+
+    @Test
+    void returnCreatesDamagePenalty() {
+        Furniture chair = new Furniture();
+        chair.setStockQuantity(0);
+
+        Rental rental = rentalWith(chair, 1, "ACTIVE");
+
+        when(rentalRepository.findById(1L))
+                .thenReturn(Optional.of(rental));
+
+        assertTrue(rentalService.returnRental(
+                1L,
+                LocalDate.of(2026, 12, 7),
+                new BigDecimal("500.00"),
+                "Damaged chair leg"));
+
+        assertEquals("RETURNED", rental.getStatus());
+        assertEquals(1, chair.getStockQuantity());
+        assertEquals(1, rental.getPenalties().size());
+
+        Penalty penalty = rental.getPenalties().get(0);
+
+        assertEquals("DAMAGE", penalty.getReason());
+        assertEquals(new BigDecimal("500.00"), penalty.getAmount());
+        assertEquals("Damaged chair leg", penalty.getDescription());
+        assertFalse(penalty.isPaid());
+        assertTrue(rental.isPenaltyDue());
+        assertSame(rental, penalty.getRental());
+    }
+
+    @Test
+    void returnCreatesBothLateAndDamagePenalties() {
+        Furniture chair = new Furniture();
+        chair.setRentalPricePerMonth(new BigDecimal("599"));
+
+        Rental rental = rentalWith(chair, 1, "ACTIVE");
+
+        rental.getItems().get(0)
+                .setEndDate(LocalDate.of(2026, 12, 4));
+
+        when(rentalRepository.findById(1L))
+                .thenReturn(Optional.of(rental));
+
+        assertTrue(rentalService.returnRental(
+                1L,
+                LocalDate.of(2026, 12, 7),
+                new BigDecimal("500.00"),
+                "Damaged furniture"));
+
+        assertEquals(2, rental.getPenalties().size());
+
+        assertEquals("LATE_RETURN",
+                rental.getPenalties().get(0).getReason());
+
+        assertEquals("DAMAGE",
+                rental.getPenalties().get(1).getReason());
+
+        assertEquals(new BigDecimal("559.90"),
+                rental.getUnpaidPenaltyTotal());
+    }
+
+    @Test
+    void returnRejectsInvalidDamageAmounts() {
+        for (BigDecimal amount : List.of(
+                new BigDecimal("-500.00"),
+                new BigDecimal("100.123"),
+                new BigDecimal("1E36"))) {
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> rentalService.returnRental(
+                            1L,
+                            LocalDate.of(2026, 12, 7),
+                            amount,
+                            "Damaged furniture"));
+        }
+
+        verifyNoInteractions(rentalRepository, furnitureRepository);
+    }
+
+    @Test
+    void damagePenaltyRequiresDescription() {
+        assertThrows(IllegalArgumentException.class,
+                () -> rentalService.returnRental(
+                        1L,
+                        LocalDate.of(2026, 12, 7),
+                        new BigDecimal("500.00"),
+                        " "));
+
+        verifyNoInteractions(rentalRepository, furnitureRepository);
+    }
+
+    @Test
+    void repeatedReturnDoesNotCreateDuplicateDamagePenalty() {
+        Furniture chair = new Furniture();
+        chair.setStockQuantity(0);
+
+        Rental rental = rentalWith(chair, 1, "ACTIVE");
+
+        when(rentalRepository.findById(1L))
+                .thenReturn(Optional.of(rental));
+
+        LocalDate returnDate = LocalDate.of(2026, 12, 7);
+        BigDecimal amount = new BigDecimal("500.00");
+
+        assertTrue(rentalService.returnRental(
+                1L, returnDate, amount, "Damaged chair"));
+
+        assertFalse(rentalService.returnRental(
+                1L, returnDate, amount, "Damaged chair"));
+
+        assertEquals(1, rental.getPenalties().size());
+        assertEquals(1, chair.getStockQuantity());
+
+        verify(furnitureRepository, times(1)).save(chair);
+    }
 }

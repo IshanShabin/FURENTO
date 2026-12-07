@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html xmlns:th="http://www.thymeleaf.org">
   <head th:replace="~{layout :: head('My Dashboard')}"></head>
 
@@ -111,12 +111,17 @@
                     Due Jan 01, 2026
                   </div>
                   <div
-                    th:if="${rental.penaltyDue}"
+                    th:each="penalty : ${rental.penalties}"
+                    th:unless="${penalty.paid}"
                     class="small text-danger mt-1"
-                    th:text="${'Late fee due: ₹' + #numbers.formatDecimal(rental.unpaidPenaltyTotal, 1, 'COMMA', 2, 'POINT')}"
-                  >
-                    Late fee due: ₹100.00
-                  </div>
+                    th:text="${(penalty.reason == 'DAMAGE' ? 'Damage fee: ₹' : 'Late fee: ₹') + #numbers.formatDecimal(penalty.amount, 1, 'COMMA', 2, 'POINT')}"
+                  ></div>
+
+                  <div
+                    th:if="${rental.penaltyDue}"
+                    class="small text-danger fw-bold mt-1"
+                    th:text="${'Total penalty due: ₹' + #numbers.formatDecimal(rental.unpaidPenaltyTotal, 1, 'COMMA', 2, 'POINT')}"
+                  ></div>
                 </td>
                 <td style="padding: 12px">
                   <a

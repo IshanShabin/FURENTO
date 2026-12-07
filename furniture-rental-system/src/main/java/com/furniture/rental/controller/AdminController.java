@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Controller
 @RequestMapping("/admin")
@@ -316,12 +318,40 @@ public class AdminController {
     }
 
     @PostMapping("/rentals/return/{id}")
-    public String returnRental(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        if (rentalService.returnRental(id)) {
-            redirectAttributes.addFlashAttribute("rentalMessage", "Rental marked as returned and stock restored.");
-        } else {
-            redirectAttributes.addFlashAttribute("rentalError", "Only active rentals can be marked as returned.");
+    public String returnRental(
+            @PathVariable Long id,
+            @RequestParam(required = false) String damageAmount,
+            @RequestParam(required = false) String damageDescription,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            boolean returned;
+
+            if (damageAmount == null || damageAmount.isBlank()) {
+                returned = rentalService.returnRental(id);
+            } else {
+                returned = rentalService.returnRental(
+                        id,
+                        LocalDate.now(),
+                        new BigDecimal(damageAmount.trim()),
+                        damageDescription);
+            }
+
+            if (returned) {
+                redirectAttributes.addFlashAttribute("rentalMessage",
+                        "Rental marked as returned and stock restored.");
+            } else {
+                redirectAttributes.addFlashAttribute("rentalError",
+                        "Only active rentals can be marked as returned.");
+            }
+
+        } catch (NumberFormatException e) {
+            redirectAttributes.addFlashAttribute("rentalError",
+                    "Enter a valid damage penalty amount.");
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("rentalError", e.getMessage());
         }
+
         return "redirect:/admin/rentals";
     }
 
@@ -329,9 +359,9 @@ public class AdminController {
     public String markPenaltyPaid(@PathVariable Long rentalId, @PathVariable Long penaltyId,
             RedirectAttributes redirectAttributes) {
         if (rentalService.markPenaltyPaid(rentalId, penaltyId)) {
-            redirectAttributes.addFlashAttribute("rentalMessage", "Late fee marked as paid.");
+            redirectAttributes.addFlashAttribute("rentalMessage", "Penalty marked as paid.");
         } else {
-            redirectAttributes.addFlashAttribute("rentalError", "That late fee was not found or is already paid.");
+            redirectAttributes.addFlashAttribute("rentalError", "That penalty was not found or is already paid.");
         }
         return "redirect:/admin/rentals";
     }
