@@ -8,6 +8,7 @@ import com.furniture.rental.entity.Rental;
 import com.furniture.rental.entity.RentalItem;
 import com.furniture.rental.repository.FurnitureRepository;
 import com.furniture.rental.repository.RentalRepository;
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -33,6 +34,9 @@ class RentalServiceTest {
 
     @Mock
     private FurnitureRepository furnitureRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @InjectMocks
     private RentalService rentalService;

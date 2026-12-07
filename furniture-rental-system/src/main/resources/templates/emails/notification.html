@@ -1,0 +1,84 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title>FURENTO Notification</title>
+  </head>
+
+  <body
+    style="
+      margin: 0;
+      padding: 20px;
+      background: #f4f6f8;
+      font-family: Arial, sans-serif;
+      color: #243746;
+    "
+  >
+    <div
+      style="
+        max-width: 600px;
+        margin: auto;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 12px;
+        overflow: hidden;
+      "
+    >
+      <div
+        style="
+          background: #263b4d;
+          padding: 28px;
+          text-align: center;
+          color: white;
+        "
+      >
+        <h1 style="margin: 0">FURENTO</h1>
+        <p style="margin: 8px 0 0">Rent Comfort. Live Better.</p>
+      </div>
+
+      <div style="padding: 32px">
+        <h2 th:text="${heading}">Notification</h2>
+
+        <p>Hello <strong th:text="${customerName}">Customer</strong>,</p>
+
+        <p style="line-height: 1.7" th:text="${message}">
+          Your notification message.
+        </p>
+
+        <div
+          th:if="${reference != null and !#strings.isEmpty(reference)}"
+          style="
+            background: #f1f5f9;
+            padding: 16px;
+            border-radius: 8px;
+            margin: 24px 0;
+          "
+        >
+          <strong>Reference:</strong>
+          <span th:text="${reference}"></span>
+        </div>
+
+        <p>Thank you for choosing FURENTO.</p>
+
+        <p>
+          Best regards,<br />
+          <strong>Team FURENTO</strong>
+        </p>
+      </div>
+
+      <div
+        style="
+          background: #263b4d;
+          padding: 20px;
+          text-align: center;
+          color: #ffffff;
+          font-size: 12px;
+        "
+      >
+        <p>FURENTO | Furniture Rental System</p>
+        <p>supportFurento@gmail.com</p>
+        <p>This is an automated notification.</p>
+      </div>
+    </div>
+  </body>
+</html>

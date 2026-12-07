@@ -8,6 +8,7 @@ import com.furniture.rental.util.Pricing;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.context.ApplicationEventPublisher;
 import java.util.Map;
 import java.util.Set;
 //import java.util.Objects;
@@ -27,6 +28,9 @@ public class RentalService {
 
     @Autowired
     private FurnitureRepository furnitureRepository;
+
+    @Autowired
+    private ApplicationEventPublisher eventPublisher;
 
     private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
             "PENDING", Set.of("ACTIVE", "CANCELLED"),
@@ -79,7 +83,46 @@ public class RentalService {
             rental.getDelivery().setRental(rental);
         }
 
-        return rentalRepository.save(rental);
+        Rental savedRental = rentalRepository.save(rental);
+
+        if (savedRental != null
+                && savedRental.getId() != null
+                && savedRental.getUser() != null
+                && savedRental.getPayment() != null) {
+
+            User customer = savedRental.getUser();
+            Payment payment = savedRental.getPayment();
+
+            String reference = "FUR-" + savedRental.getId();
+            String amount = "INR " + grandTotal.toPlainString();
+
+            if ("COD".equals(payment.getPaymentMethod())) {
+
+                eventPublisher.publishEvent(new EmailNotificationEvent(
+                        customer.getEmail(),
+                        customer.getFirstName(),
+                        "FURENTO - Order Confirmation",
+                        "Order Confirmed!",
+                        "Your rental order has been placed successfully. "
+                                + "Total amount: " + amount + ". "
+                                + "Payment will be collected on delivery.",
+                        reference));
+
+            } else if ("PAID".equals(payment.getStatus())) {
+
+                eventPublisher.publishEvent(new EmailNotificationEvent(
+                        customer.getEmail(),
+                        customer.getFirstName(),
+                        "FURENTO - Payment Confirmation",
+                        "Payment Successful!",
+                        "Your online payment of " + amount
+                                + " has been received successfully. "
+                                + "Your rental order is confirmed.",
+                        reference));
+            }
+        }
+
+        return savedRental;
     }
 
     public List<Rental> getRentalsByUser(Long userId) {
@@ -129,6 +172,14 @@ public class RentalService {
         }
         rentalRepository.save(rental);
         rentalRepository.flush();
+
+        publishRentalNotification(
+                rental,
+                "FURENTO - Rental Approved",
+                "Your Rental Has Been Approved!",
+                "Your rental is now active. "
+                        + "You can view your rental period and return date "
+                        + "on your customer dashboard.");
     }
 
     @Transactional
@@ -157,6 +208,15 @@ public class RentalService {
             rental.getPayment().setStatus("CANCELLED");
         }
         rentalRepository.save(rental);
+
+        publishRentalNotification(
+                rental,
+                "FURENTO - Rental Cancelled",
+                "Rental Cancelled",
+                "Your furniture rental order has been cancelled. "
+                        + "Please contact our support team if you have "
+                        + "any questions regarding your cancellation.");
+
         return true;
     }
 
@@ -188,6 +248,16 @@ public class RentalService {
             rental.getDelivery().setPickupDate(LocalDateTime.now());
         }
         rentalRepository.save(rental);
+
+        publishRentalNotification(
+                rental,
+                "FURENTO - Return Confirmation",
+                "Furniture Returned Successfully!",
+                "Your furniture return has been recorded successfully. "
+                        + "Any applicable late return fees can be viewed "
+                        + "on your customer dashboard. "
+                        + "We look forward to serving you again.");
+
         return true;
     }
 
@@ -238,5 +308,28 @@ public class RentalService {
 
     public Rental saveRental(Rental rental) {
         return rentalRepository.save(rental);
+    }
+
+    private void publishRentalNotification(
+            Rental rental,
+            String subject,
+            String heading,
+            String message) {
+
+        User customer = rental.getUser();
+
+        if (customer == null
+                || customer.getEmail() == null
+                || customer.getEmail().isBlank()) {
+            return;
+        }
+
+        eventPublisher.publishEvent(new EmailNotificationEvent(
+                customer.getEmail(),
+                customer.getFirstName(),
+                subject,
+                heading,
+                message,
+                "FUR-" + rental.getId()));
     }
 }

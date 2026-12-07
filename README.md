@@ -13,6 +13,7 @@ FURENTO is a full-stack furniture rental platform built as a portfolio project. 
 - Check out with a delivery address and pay online (UPI or card through Razorpay) or choose cash on delivery.
 - Follow orders from a dashboard: status, due date and an overdue badge.
 - View and print a tax invoice for every order.
+- Automated HTML email notifications for registration, rental orders, successful payments, rental approvals, cancellations and returns.
 
 ### Administrators
 
@@ -50,6 +51,8 @@ FURENTO is a full-stack furniture rental platform built as a portfolio project. 
 - AWS EC2 and AWS RDS for cloud deployment
 - Caddy and Let's Encrypt for reverse proxy and HTTPS
 - JaCoCo for test coverage and Dependabot for dependency monitoring
+- Spring Boot Mail, Gmail SMTP and Thymeleaf email templates.
+- Transaction-aware email notifications using Spring Events.
 
 ## Getting started
 
