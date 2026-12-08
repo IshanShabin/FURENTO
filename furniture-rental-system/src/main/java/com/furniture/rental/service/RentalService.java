@@ -289,7 +289,7 @@ public class RentalService {
             throw new IllegalArgumentException(
                     "Enter a damage description of up to 255 characters.");
         }
-        Rental rental = rentalRepository.findById(id).orElse(null);
+        Rental rental = rentalRepository.findByIdForUpdate(id).orElse(null);
         if (rental == null || !canTransition(rental.getStatus(), "RETURNED")) {
             return false;
         }

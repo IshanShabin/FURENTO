@@ -81,6 +81,26 @@ public class Rental {
         this.status = status;
     }
 
+    private LocalDate reminderDueDate;
+
+    private String reminderStage;
+
+    public LocalDate getReminderDueDate() {
+        return reminderDueDate;
+    }
+
+    public void setReminderDueDate(LocalDate reminderDueDate) {
+        this.reminderDueDate = reminderDueDate;
+    }
+
+    public String getReminderStage() {
+        return reminderStage;
+    }
+
+    public void setReminderStage(String reminderStage) {
+        this.reminderStage = reminderStage;
+    }
+
     public Payment getPayment() {
         return payment;
     }

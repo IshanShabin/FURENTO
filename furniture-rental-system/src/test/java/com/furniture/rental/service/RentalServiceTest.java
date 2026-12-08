@@ -160,7 +160,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setStockQuantity(0);
         Rental rental = rentalWith(chair, 2, "ACTIVE");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(1L));
 
@@ -179,7 +179,7 @@ class RentalServiceTest {
             Furniture chair = new Furniture();
             chair.setStockQuantity(1);
             Rental rental = rentalWith(chair, 1, status);
-            when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+            when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
             assertFalse(rentalService.returnRental(1L));
 
@@ -264,7 +264,7 @@ class RentalServiceTest {
         chair.setStockQuantity(0);
         Rental rental = rentalWith(chair, 1, "ACTIVE");
         rental.getItems().get(0).setEndDate(LocalDate.of(2026, 11, 10));
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(1L, LocalDate.of(2026, 11, 13)));
 
@@ -284,7 +284,7 @@ class RentalServiceTest {
         chair.setRentalPricePerMonth(new BigDecimal("349"));
         Rental rental = rentalWith(chair, 2, "ACTIVE");
         rental.getItems().get(0).setEndDate(LocalDate.of(2026, 11, 1));
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.returnRental(1L, LocalDate.of(2026, 11, 6));
 
@@ -297,7 +297,7 @@ class RentalServiceTest {
         chair.setRentalPricePerMonth(new BigDecimal("599"));
         Rental rental = rentalWith(chair, 1, "ACTIVE");
         rental.getItems().get(0).setEndDate(LocalDate.of(2026, 11, 13));
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(1L, LocalDate.of(2026, 11, 13)));
 
@@ -310,7 +310,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setRentalPricePerMonth(new BigDecimal("599"));
         Rental rental = rentalWith(chair, 1, "ACTIVE");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(1L, LocalDate.of(2026, 12, 31)));
 
@@ -341,7 +341,7 @@ class RentalServiceTest {
 
         Rental rental = rentalWith(chair, 1, "ACTIVE");
 
-        when(rentalRepository.findById(1L))
+        when(rentalRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(
@@ -374,7 +374,7 @@ class RentalServiceTest {
         rental.getItems().get(0)
                 .setEndDate(LocalDate.of(2026, 12, 4));
 
-        when(rentalRepository.findById(1L))
+        when(rentalRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.returnRental(
@@ -432,7 +432,7 @@ class RentalServiceTest {
 
         Rental rental = rentalWith(chair, 1, "ACTIVE");
 
-        when(rentalRepository.findById(1L))
+        when(rentalRepository.findByIdForUpdate(1L))
                 .thenReturn(Optional.of(rental));
 
         LocalDate returnDate = LocalDate.of(2026, 12, 7);

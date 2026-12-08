@@ -17,4 +17,7 @@ public interface RentalRepository extends JpaRepository<Rental, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT r FROM Rental r WHERE r.id = :id")
     Optional<Rental> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("SELECT r.id FROM Rental r WHERE r.status = 'ACTIVE'")
+    List<Long> findActiveRentalIds();
 }
