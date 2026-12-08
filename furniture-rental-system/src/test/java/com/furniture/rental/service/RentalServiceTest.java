@@ -9,6 +9,7 @@ import com.furniture.rental.entity.RentalItem;
 import com.furniture.rental.repository.FurnitureRepository;
 import com.furniture.rental.repository.RentalRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -38,6 +39,9 @@ class RentalServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private RazorpayService razorpayService;
+
     @InjectMocks
     private RentalService rentalService;
 
@@ -59,7 +63,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setStockQuantity(0);
         Rental rental = rentalWith(chair, 3, "PENDING");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertTrue(rentalService.cancelRental(1L));
 
@@ -76,7 +80,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setStockQuantity(5);
         Rental rental = rentalWith(chair, 2, "CANCELLED");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertFalse(rentalService.cancelRental(1L));
 
@@ -89,7 +93,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setStockQuantity(1);
         Rental rental = rentalWith(chair, 1, "RETURNED");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertFalse(rentalService.cancelRental(1L));
         assertEquals("RETURNED", rental.getStatus());
@@ -100,7 +104,7 @@ class RentalServiceTest {
         Furniture chair = new Furniture();
         chair.setStockQuantity(1);
         Rental rental = rentalWith(chair, 2, "ACTIVE");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         assertFalse(rentalService.cancelRental(1L));
 
@@ -117,7 +121,7 @@ class RentalServiceTest {
     @Test
     void cancelledRentalCannotBeReactivated() {
         Rental rental = rentalWith(new Furniture(), 1, "CANCELLED");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.updateStatus(1L, "ACTIVE");
 
@@ -128,7 +132,7 @@ class RentalServiceTest {
     @Test
     void acceptingPendingRentalActivatesItAndMarksDelivered() {
         Rental rental = rentalWith(new Furniture(), 1, "PENDING");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.updateStatus(1L, "ACTIVE");
 
@@ -141,7 +145,7 @@ class RentalServiceTest {
         Rental rental = rentalWith(new Furniture(), 1, "PENDING");
         RentalItem item = rental.getItems().get(0);
         item.setRentalPeriodMonths(3);
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.updateStatus(1L, "ACTIVE");
 
@@ -197,7 +201,7 @@ class RentalServiceTest {
         payment.setPaymentMethod("COD");
         payment.setStatus("PENDING");
         rental.setPayment(payment);
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.updateStatus(1L, "ACTIVE");
 
@@ -214,7 +218,7 @@ class RentalServiceTest {
         LocalDateTime paidAt = LocalDateTime.of(2026, 11, 1, 10, 0);
         payment.setPaymentDate(paidAt);
         rental.setPayment(payment);
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         rentalService.updateStatus(1L, "ACTIVE");
 
@@ -242,7 +246,7 @@ class RentalServiceTest {
     @Test
     void updateStatusRejectsTargetsThatNeedTheirOwnAction() {
         Rental rental = rentalWith(new Furniture(), 1, "ACTIVE");
-        when(rentalRepository.findById(1L)).thenReturn(Optional.of(rental));
+        when(rentalRepository.findByIdForUpdate(1L)).thenReturn(Optional.of(rental));
 
         for (String target : List.of("RETURNED", "CANCELLED", "PENDING", "BOGUS")) {
             assertThrows(IllegalArgumentException.class,
@@ -445,4 +449,72 @@ class RentalServiceTest {
 
         verify(furnitureRepository, times(1)).save(chair);
     }
+
+    @Test
+    void cancellingPaidOnlineRentalQueuesRefund() {
+
+        ReflectionTestUtils.setField(
+                rentalService, "refundsEnabled", true);
+
+        Furniture chair = new Furniture();
+        chair.setStockQuantity(0);
+
+        Rental rental = rentalWith(chair, 1, "PENDING");
+
+        Payment payment = new Payment();
+        payment.setPaymentMethod("UPI");
+        payment.setStatus("PAID");
+        payment.setAmount(new BigDecimal("1500.00"));
+        payment.setGatewayPaymentId("pay_test123");
+
+        rental.setPayment(payment);
+
+        when(razorpayService.isTestMode()).thenReturn(true);
+
+        when(rentalRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(rental));
+
+        assertTrue(rentalService.cancelRental(1L));
+
+        assertEquals("CANCELLED", rental.getStatus());
+        assertEquals("REFUND_PENDING", payment.getStatus());
+        assertEquals(1, chair.getStockQuantity());
+
+        assertFalse(rentalService.cancelRental(1L));
+        assertEquals(1, chair.getStockQuantity());
+
+        verify(razorpayService).isTestMode();
+        verifyNoMoreInteractions(razorpayService);
+    }
+
+    @Test
+    void paidCancellationBlockedWhenRefundsDisabled() {
+
+        ReflectionTestUtils.setField(
+                rentalService, "refundsEnabled", false);
+
+        Furniture chair = new Furniture();
+        chair.setStockQuantity(0);
+
+        Rental rental = rentalWith(chair, 1, "PENDING");
+
+        Payment payment = new Payment();
+        payment.setPaymentMethod("UPI");
+        payment.setStatus("PAID");
+
+        rental.setPayment(payment);
+
+        when(rentalRepository.findByIdForUpdate(1L))
+                .thenReturn(Optional.of(rental));
+
+        assertThrows(IllegalStateException.class,
+                () -> rentalService.cancelRental(1L));
+
+        assertEquals("PENDING", rental.getStatus());
+        assertEquals("PAID", payment.getStatus());
+        assertEquals(0, chair.getStockQuantity());
+
+        verify(furnitureRepository, never()).save(any());
+    }
+
 }

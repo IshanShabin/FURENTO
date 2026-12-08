@@ -20,11 +20,14 @@ public class Payment {
 
     private String paymentMethod; // CARD, CASH, UPI
 
-    private String status; // PENDING, PAID
+    private String status; // PENDING, PAID, CANCELLED,
+                           // REFUND_PENDING, REFUNDED, REFUND_FAILED
 
     private String gatewayOrderId;
 
     private String gatewayPaymentId;
+
+    private String gatewayRefundId;
 
     public Payment() {
     }
@@ -91,5 +94,13 @@ public class Payment {
 
     public void setGatewayPaymentId(String gatewayPaymentId) {
         this.gatewayPaymentId = gatewayPaymentId;
+    }
+
+    public String getGatewayRefundId() {
+        return gatewayRefundId;
+    }
+
+    public void setGatewayRefundId(String gatewayRefundId) {
+        this.gatewayRefundId = gatewayRefundId;
     }
 }

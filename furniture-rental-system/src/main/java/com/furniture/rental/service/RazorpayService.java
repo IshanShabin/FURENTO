@@ -119,4 +119,68 @@ public class RazorpayService {
 
     public record GatewayPayment(String orderId, String status, String method, long amountPaise) {
     }
+
+    public boolean isTestMode() {
+        return isConfigured() && keyId.startsWith("rzp_test_");
+    }
+
+    public GatewayRefund createRefund(String paymentId, long amountPaise) {
+        if (!isTestMode()) {
+            throw new IllegalStateException(
+                    "Automatic refunds require Razorpay test keys.");
+        }
+
+        if (paymentId == null || paymentId.isBlank()
+                || amountPaise <= 0) {
+            throw new IllegalArgumentException(
+                    "Invalid refund details.");
+        }
+
+        JsonNode response = restClient.post()
+                .uri("/payments/{paymentId}/refund", paymentId)
+                .header("X-Refund-Idempotency",
+                        "furento-refund-" + paymentId)
+                .body(Map.of("amount", amountPaise))
+                .retrieve()
+                .body(JsonNode.class);
+
+        return parseRefund(response);
+    }
+
+    public GatewayRefund fetchRefund(String refundId) {
+        if (!isTestMode()) {
+            throw new IllegalStateException(
+                    "Automatic refunds require Razorpay test keys.");
+        }
+
+        JsonNode response = restClient.get()
+                .uri("/refunds/{refundId}", refundId)
+                .retrieve()
+                .body(JsonNode.class);
+
+        return parseRefund(response);
+    }
+
+    private GatewayRefund parseRefund(JsonNode response) {
+        if (response == null
+                || response.path("id").asText().isBlank()
+                || response.path("payment_id").asText().isBlank()
+                || response.path("amount").asLong() <= 0) {
+            throw new IllegalStateException(
+                    "Razorpay returned an invalid refund response.");
+        }
+
+        return new GatewayRefund(
+                response.path("id").asText(),
+                response.path("payment_id").asText(),
+                response.path("status").asText(),
+                response.path("amount").asLong());
+    }
+
+    public record GatewayRefund(
+            String id,
+            String paymentId,
+            String status,
+            long amountPaise) {
+    }
 }

@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import java.util.Map;
 import java.util.Set;
 //import java.util.Objects;
@@ -31,6 +32,12 @@ public class RentalService {
 
     @Autowired
     private ApplicationEventPublisher eventPublisher;
+
+    @Autowired
+    private RazorpayService razorpayService;
+
+    @Value("${furento.refunds.enabled:false}")
+    private boolean refundsEnabled;
 
     private static final Map<String, Set<String>> ALLOWED_TRANSITIONS = Map.of(
             "PENDING", Set.of("ACTIVE", "CANCELLED"),
@@ -139,7 +146,7 @@ public class RentalService {
 
     @Transactional
     public void updateStatus(Long id, String status) {
-        Rental rental = rentalRepository.findById(id).orElse(null);
+        Rental rental = rentalRepository.findByIdForUpdate(id).orElse(null);
         if (rental == null) {
             return;
         }
@@ -184,12 +191,35 @@ public class RentalService {
 
     @Transactional
     public boolean cancelRental(Long id) {
-        Rental rental = rentalRepository.findById(id).orElse(null);
+        Rental rental = rentalRepository.findByIdForUpdate(id).orElse(null);
         if (rental == null) {
             return false;
         }
         if (!canTransition(rental.getStatus(), "CANCELLED")) {
             return false;
+        }
+
+        Payment payment = rental.getPayment();
+
+        boolean paidOnline = payment != null
+                && "PAID".equals(payment.getStatus())
+                && !"COD".equals(payment.getPaymentMethod());
+
+        if (paidOnline) {
+
+            if (!refundsEnabled || !razorpayService.isTestMode()) {
+                throw new IllegalStateException(
+                        "Automatic refunds are currently unavailable.");
+            }
+
+            if (payment.getGatewayPaymentId() == null
+                    || payment.getGatewayPaymentId().isBlank()
+                    || payment.getAmount() == null
+                    || payment.getAmount().signum() <= 0) {
+
+                throw new IllegalStateException(
+                        "Payment details are incomplete. Please contact support.");
+            }
         }
 
         if (rental.getItems() != null) {
@@ -204,18 +234,26 @@ public class RentalService {
         if (rental.getDelivery() != null) {
             rental.getDelivery().setStatus("CANCELLED");
         }
-        if (rental.getPayment() != null && "PENDING".equals(rental.getPayment().getStatus())) {
-            rental.getPayment().setStatus("CANCELLED");
+
+        if (paidOnline) {
+            payment.setStatus("REFUND_PENDING");
+        } else if (payment != null
+                && "PENDING".equals(payment.getStatus())) {
+
+            payment.setStatus("CANCELLED");
         }
+
         rentalRepository.save(rental);
 
         publishRentalNotification(
                 rental,
                 "FURENTO - Rental Cancelled",
                 "Rental Cancelled",
-                "Your furniture rental order has been cancelled. "
-                        + "Please contact our support team if you have "
-                        + "any questions regarding your cancellation.");
+                paidOnline
+                        ? "Your rental has been cancelled. Your refund has been queued. "
+                                + "You can track its status on your rental invoice."
+                        : "Your furniture rental order has been cancelled. "
+                                + "Please contact our support team if you have any questions.");
 
         return true;
     }

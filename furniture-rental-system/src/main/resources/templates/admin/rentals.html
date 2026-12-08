@@ -62,6 +62,34 @@
               </td>
               <td style="padding: 12px">
                 <span th:text="${rental.status}">ACTIVE</span>
+                <div th:if="${rental.payment != null}" class="mt-1">
+                  <span
+                    th:if="${rental.payment.status == 'REFUND_PENDING'}"
+                    class="badge bg-warning text-dark"
+                  >
+                    Refund pending
+                  </span>
+
+                  <span
+                    th:if="${rental.payment.status == 'REFUNDED'}"
+                    class="badge bg-success"
+                  >
+                    Refunded
+                  </span>
+
+                  <span
+                    th:if="${rental.payment.status == 'REFUND_FAILED'}"
+                    class="badge bg-danger"
+                  >
+                    Refund failed
+                  </span>
+
+                  <div
+                    th:if="${rental.payment.gatewayRefundId != null}"
+                    class="small text-muted"
+                    th:text="${'Refund ID: ' + rental.payment.gatewayRefundId}"
+                  ></div>
+                </div>
                 <span th:if="${rental.overdue}" class="badge bg-danger ms-1"
                   >OVERDUE</span
                 >

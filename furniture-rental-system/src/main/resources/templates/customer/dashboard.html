@@ -103,6 +103,28 @@
                   <span th:if="${rental.overdue}" class="badge bg-danger ms-1"
                     >OVERDUE</span
                   >
+                  <div th:if="${rental.payment != null}" class="mt-1">
+                    <span
+                      th:if="${rental.payment.status == 'REFUND_PENDING'}"
+                      class="badge bg-warning text-dark"
+                    >
+                      Refund pending
+                    </span>
+
+                    <span
+                      th:if="${rental.payment.status == 'REFUNDED'}"
+                      class="badge bg-success"
+                    >
+                      Refunded
+                    </span>
+
+                    <span
+                      th:if="${rental.payment.status == 'REFUND_FAILED'}"
+                      class="badge bg-danger"
+                    >
+                      Refund failed - Contact support
+                    </span>
+                  </div>
                   <div
                     th:if="${rental.status == 'ACTIVE' and rental.dueDate != null}"
                     class="small text-muted mt-1"

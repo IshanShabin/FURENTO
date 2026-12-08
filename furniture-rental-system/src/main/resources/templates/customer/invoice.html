@@ -290,14 +290,14 @@
                 <span>Status:</span>
                 <span
                   class="badge"
-                  th:classappend="${rental.payment.status == 'PAID' ? 'bg-success' : 'bg-warning text-dark'}"
+                  th:classappend="${rental.payment.status == 'PAID' or rental.payment.status == 'REFUNDED' ? 'bg-success' : (rental.payment.status == 'REFUND_FAILED' ? 'bg-danger' : 'bg-warning text-dark')}"
                   th:text="${rental.payment.status}"
                   >PAID</span
                 >
               </div>
               <div
                 class="d-flex justify-content-between"
-                th:if="${rental.payment.status == 'PAID' and rental.payment.paymentDate != null}"
+                th:if="${rental.payment.paymentDate != null}"
               >
                 <span>Paid on:</span>
                 <span
@@ -307,9 +307,39 @@
               </div>
               <div
                 class="small text-muted"
-                th:if="${rental.payment.status != 'PAID' and rental.payment.paymentMethod == 'COD'}"
+                th:if="${rental.payment.status == 'PENDING' and rental.payment.paymentMethod == 'COD'}"
               >
                 Cash to be paid on delivery.
+              </div>
+
+              <div
+                th:if="${rental.payment.gatewayRefundId != null}"
+                class="mt-2 small"
+              >
+                <strong>Refund Reference:</strong>
+                <span th:text="${rental.payment.gatewayRefundId}"></span>
+              </div>
+
+              <div
+                th:if="${rental.payment.status == 'REFUND_PENDING'}"
+                class="alert alert-warning mt-3 mb-0"
+              >
+                Your refund is being processed.
+              </div>
+
+              <div
+                th:if="${rental.payment.status == 'REFUNDED'}"
+                class="alert alert-success mt-3 mb-0"
+              >
+                Your refund has been successfully processed.
+              </div>
+
+              <div
+                th:if="${rental.payment.status == 'REFUND_FAILED'}"
+                class="alert alert-danger mt-3 mb-0"
+              >
+                Your refund could not be processed. Please contact customer
+                support.
               </div>
             </div>
             <div th:if="${rental.payment == null}">

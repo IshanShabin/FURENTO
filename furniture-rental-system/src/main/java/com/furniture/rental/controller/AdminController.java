@@ -303,17 +303,26 @@ public class AdminController {
     }
 
     @PostMapping("/rentals/cancel/{id}")
-    public String cancelRental(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-        Rental rental = rentalService.getRentalById(id);
-        boolean paidOnline = rental != null && rental.getPayment() != null
-                && "PAID".equals(rental.getPayment().getStatus());
-        if (rentalService.cancelRental(id)) {
-            redirectAttributes.addFlashAttribute("rentalMessage", paidOnline
-                    ? "Rental cancelled and stock restored. This order was paid online, so refund it manually in Razorpay."
-                    : "Rental cancelled and stock restored.");
-        } else {
-            redirectAttributes.addFlashAttribute("rentalError", "Only pending rentals can be cancelled.");
+    public String cancelRental(
+            @PathVariable Long id,
+            RedirectAttributes redirectAttributes) {
+
+        try {
+            if (rentalService.cancelRental(id)) {
+                redirectAttributes.addFlashAttribute(
+                        "rentalMessage",
+                        "Rental cancelled and stock restored. "
+                                + "Any applicable online payment refund has been queued.");
+            } else {
+                redirectAttributes.addFlashAttribute(
+                        "rentalError",
+                        "Only pending rentals can be cancelled.");
+            }
+        } catch (IllegalStateException e) {
+            redirectAttributes.addFlashAttribute(
+                    "rentalError", e.getMessage());
         }
+
         return "redirect:/admin/rentals";
     }
 
